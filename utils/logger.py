@@ -1,8 +1,8 @@
+from comet_ml import Experiment
+from pathlib import Path
 import git
 import torch
 
-from pathlib import Path
-from comet_ml import Experiment
 
 class Logger:
 

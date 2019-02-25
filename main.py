@@ -1,6 +1,7 @@
 import git
 import os
 import argparse
+import comet_ml
 import torch
 
 from adabound import AdaBound
@@ -14,6 +15,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--data-root'   , type=str, required=True)
 parser.add_argument('--train-file'  , type=str, required=True)
 parser.add_argument('--val-file'    , type=str, required=True)
+parser.add_argument('--seq-len'    , type=int, default=10)
 parser.add_argument('--log-root'    , type=str, default='~/Experiments/')
 parser.add_argument('--image-size'  , type=int, default=512)
 parser.add_argument('--pretrained'  , type=str, default='')
@@ -32,7 +34,7 @@ args = parser.parse_args()
 torch.manual_seed(0)
 if args.cuda:
     torch.cuda.manual_seed(0)
-    torch.backends.cudnn.benchmark = True
+    #torch.backends.cudnn.benchmark = args.track
 
 # Setup Logger
 dirname   = os.path.dirname(os.path.realpath(__file__))
@@ -73,7 +75,7 @@ optimizer = AdaBound(list(model.parameters()) + list(D.parameters()),
                      lr=args.lr, weight_decay=args.weight_decay)
 
 # Setup and start Trainer
-trainer = Trainer(data, model, D, optimizer, logger, args.cuda)
+trainer = Trainer(data, model, D, optimizer, logger, args.seq_len, args.cuda)
 trainer.run(args.epoch)
 
 

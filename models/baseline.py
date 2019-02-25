@@ -10,7 +10,7 @@ class Baseline(nn.Module):
         super().__init__()
 
         base = resnet.resnet18(pretrained=base_pretrained)
-        base_channels = [64, 64, 32, 32, 16]
+        base_channels = [64, 32, 16, 8, 8]
         up_sample     = [True, True, True, True, True]
 
         block1 = nn.Sequential(
@@ -35,31 +35,26 @@ class Baseline(nn.Module):
         for in_channels, up_sample in zip(base_channels, up_sample):
             self.decoder.append(nn.Sequential(
                 nn.Conv2d(C, in_channels, 3, padding=1),
-                nn.BatchNorm2d(in_channels),
+                #nn.BatchNorm2d(in_channels),
                 nn.ReLU(inplace=True),
                 nn.Conv2d(in_channels, in_channels * 4, 1),
-                nn.BatchNorm2d(in_channels * 4),
+                #nn.BatchNorm2d(in_channels * 4),
                 nn.ReLU(inplace=True),
                 nn.PixelShuffle(2),
             ))
             C = in_channels
 
         self.decoder.append(nn.Sequential(
-            nn.Conv2d(in_channels, 3, 3, padding=1),
-            nn.Sigmoid()
+            nn.Conv2d(in_channels, 3, 1),
+            nn.Sigmoid(),
         ))
 
-        self.state = None
-
-    def reset_state(self):
-        self.state = None
-
-    def forward(self, x):
+    def forward(self, x, state):
         for e in self.encoder: x = e(x)
-        self.state = self.encoder_lstm(x, self.state)
-        x = self.state[0]
+        state = self.encoder_lstm(x, state)
+        x = state[0]
         for d in self.decoder: x = d(x)
-        return x
+        return x, state
 
     @staticmethod
     def calc_loss(preds, im):
