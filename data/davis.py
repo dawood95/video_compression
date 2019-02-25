@@ -35,7 +35,7 @@ class DAVIS(data.Dataset):
         video_idx, frame_idx = idx
         frames = self.data[video_idx]
 
-        end = frame_idx >= len(frames)
+        start = frame_idx == 0#>= len(frames)
 
         reverse = False
         while (frame_idx >= len(frames)):
@@ -50,7 +50,7 @@ class DAVIS(data.Dataset):
         img = Image.open(img)
         img = self.transform(img)
 
-        return img, torch.Tensor([end])
+        return img, torch.Tensor([start])
 
     def __len__(self):
         return len(self.data)

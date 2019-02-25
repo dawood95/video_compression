@@ -1,5 +1,6 @@
 import torch
 import numpy as np
+from torch import nn
 
 class Trainer:
 
@@ -56,6 +57,13 @@ class Trainer:
     def train(self):
         self.model.train()
         self.D.train()
+
+        #for module in self.model.modules():
+        #    if isinstance(module, nn.BatchNorm2d):
+        #        module.eval()
+        #        module.weight.requires_grad = False
+        #        module.bias.requires_grad   = False
+        
         state = None
         
         img_loss = self.module.calc_loss
@@ -69,32 +77,32 @@ class Trainer:
             if self.cuda:
                 img = img.cuda(non_blocking=True)
 
-            if torch.all(end.byte()).item == 1:
+            if torch.all(end.byte()).item() == 1:
                 state = None
-
+                
             pred, state = self.model(img, state)
-            real = self.D(img)
-            fake = self.D(pred)
+            #real = self.D(img)
+            #fake = self.D(pred)
 
             mse_loss = img_loss(pred, img)
-            fea_loss, adv_loss = dis_loss(real, fake)
-
-            adv_loss *= 0.10
-
-            loss += mse_loss + fea_loss + adv_loss
+            loss += mse_loss
+            #fea_loss, adv_loss = dis_loss(real, fake)
+            #adv_loss *= 0.10
+            #loss += fea_loss + adv_loss
 
             mse_loss = mse_loss.item()
-            fea_loss = fea_loss.item()
-            adv_loss = adv_loss.item()
+            #fea_loss = fea_loss.item()
+            #adv_loss = adv_loss.item()
             self.logger.comet.log_metric("mse", mse_loss, self.train_step)
-            self.logger.comet.log_metric("fea", fea_loss, self.train_step)
-            self.logger.comet.log_metric("adv", adv_loss, self.train_step)
-            self.logger.comet.log_metric("total",
-                                         mse_loss + fea_loss + adv_loss,
-                                         self.train_step)
-            print("%d : mse=[%.5f] : feat=[%.5f] : adv=[%.5f] : total=[%.5f]"%(
-                num_steps, mse_loss, fea_loss, adv_loss,
-                mse_loss+fea_loss+adv_loss))
+            #self.logger.comet.log_metric("fea", fea_loss, self.train_step)
+            #self.logger.comet.log_metric("adv", adv_loss, self.train_step)
+            #self.logger.comet.log_metric("total",
+            #                             mse_loss + fea_loss + adv_loss,
+            #                             self.train_step)
+            print("Train %d : mse=[%.5f]"%(num_steps, mse_loss))
+            #print("%d : mse=[%.5f] : feat=[%.5f] : adv=[%.5f] : total=[%.5f]"%(
+            #num_steps, mse_loss, fea_loss, adv_loss,
+            #mse_loss+fea_loss+adv_loss))
             
             if (num_steps+1) % self.seq_len == 0:
                 self.optim.zero_grad()
@@ -134,26 +142,26 @@ class Trainer:
                 state = None
 
             pred, state = self.model(img, state)
-            real = self.D(img)
-            fake = self.D(pred)
+            #real = self.D(img)
+            #fake = self.D(pred)
 
             mse_loss = img_loss(pred, img)
-            fea_loss, adv_loss = dis_loss(real, fake)
+            #fea_loss, adv_loss = dis_loss(real, fake)
+            #adv_loss *= 0.10
 
-            adv_loss *= 0.10
-
-            loss = mse_loss + fea_loss + adv_loss
+            loss = mse_loss #+ fea_loss + adv_loss
 
             mse_loss = mse_loss.item()
-            fea_loss = fea_loss.item()
-            adv_loss = adv_loss.item()
+            #fea_loss = fea_loss.item()
+            #adv_loss = adv_loss.item()
             loss = loss.item()
-            self.logger.comet.log_metric("mse", mse_loss, self.train_step)
-            self.logger.comet.log_metric("fea", fea_loss, self.train_step)
-            self.logger.comet.log_metric("adv", adv_loss, self.train_step)
+            #self.logger.comet.log_metric("mse", mse_loss, self.train_step)
+            #self.logger.comet.log_metric("fea", fea_loss, self.train_step)
+            #self.logger.comet.log_metric("adv", adv_loss, self.train_step)
             self.logger.comet.log_metric("loss", loss, self.train_step)
-            print("%d : mse=[%.5f] : feat=[%.5f] : adv=[%.5f] : loss=[%.5f]"%(
-                num_steps, mse_loss, fea_loss, adv_loss, loss))
+            print("Val %d : mse=[%.5f]"%(num_steps, mse_loss))
+            #print("%d : mse=[%.5f] : feat=[%.5f] : adv=[%.5f] : loss=[%.5f]"%(
+            #    num_steps, mse_loss, fea_loss, adv_loss, loss))
 
             total_loss += loss
             self.val_step += 1

@@ -10,7 +10,7 @@ class Baseline(nn.Module):
         super().__init__()
 
         base = resnet.resnet18(pretrained=base_pretrained)
-        base_channels = [64, 32, 16, 8, 8]
+        base_channels = [256, 128, 64, 32, 16]
         up_sample     = [True, True, True, True, True]
 
         block1 = nn.Sequential(
@@ -28,17 +28,17 @@ class Baseline(nn.Module):
             base.layer4
         ])
 
-        self.encoder_lstm = ConvLSTMCell(512, 64, 3, True)
-        C = 64
+        C = 512
+        self.encoder_lstm = ConvLSTMCell(512, 512, 3, True)
 
         self.decoder = nn.ModuleList([])
         for in_channels, up_sample in zip(base_channels, up_sample):
             self.decoder.append(nn.Sequential(
                 nn.Conv2d(C, in_channels, 3, padding=1),
-                #nn.BatchNorm2d(in_channels),
+                nn.BatchNorm2d(in_channels),
                 nn.ReLU(inplace=True),
                 nn.Conv2d(in_channels, in_channels * 4, 1),
-                #nn.BatchNorm2d(in_channels * 4),
+                nn.BatchNorm2d(in_channels * 4),
                 nn.ReLU(inplace=True),
                 nn.PixelShuffle(2),
             ))
