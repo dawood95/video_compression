@@ -4,6 +4,7 @@ import argparse
 import comet_ml
 import torch
 
+from torch.optim import lr_scheduler
 from adabound import AdaBound
 from models import Baseline as Model
 from models import Discriminator
@@ -15,7 +16,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--data-root'   , type=str, required=True)
 parser.add_argument('--train-file'  , type=str, required=True)
 parser.add_argument('--val-file'    , type=str, required=True)
-parser.add_argument('--seq-len'    , type=int, default=10)
+parser.add_argument('--seq-len'     , type=int, default=10)
 parser.add_argument('--log-root'    , type=str, default='~/Experiments/')
 parser.add_argument('--image-size'  , type=int, default=512)
 parser.add_argument('--pretrained'  , type=str, default='')
@@ -24,8 +25,7 @@ parser.add_argument('--epoch'       , type=int, default=500)
 parser.add_argument('--num-workers' , type=int, default=1)
 parser.add_argument('--lr'          , type=float, default=1e-3)
 parser.add_argument('--weight-decay', type=float, default=5e-4)
-parser.add_argument('--amsgrad'     , action='store_true', default=False)
-parser.add_argument('--lr-patience' , type=int, default=5)
+parser.add_argument('--lr-patience' , type=int, default=150)
 parser.add_argument('--cuda'        , action='store_true', default=False)
 parser.add_argument('--track'       , action='store_true', default=False)
 parser.add_argument('--comment'     , type=str, default='')
@@ -73,9 +73,10 @@ if args.cuda:
 # Setup Optimizer
 optimizer = AdaBound(list(model.parameters()) + list(D.parameters()),
                      lr=args.lr, weight_decay=args.weight_decay)
+scheduler = lr_scheduler.StepLR(optimizer, args.lr_patience, gamma=0.5)
 
 # Setup and start Trainer
-trainer = Trainer(data, model, D, optimizer, logger, args.seq_len, args.cuda)
+trainer = Trainer(data, model, D, scheduler, optimizer, logger, args.seq_len, args.cuda)
 trainer.run(args.epoch)
 
 

@@ -2,15 +2,38 @@ from torch import nn
 from torch.nn import functional as F
 from torchvision.models import resnet
 
+from .layers.sign import Sign
 from .convlstm_cell import ConvLSTMCell
+
+class DecoderBlock(nn.Module):
+    def __init__(self, in_feat, out_feat, scale_factor):
+        super().__init__()
+        self.r    = scale_factor
+        self.lstm = ConvLSTMCell(in_feat, in_feat, 3, False)
+        self.conv = nn.Sequential(
+            nn.Conv2d(in_feat, in_feat, 3, padding=1, bias=False),
+            nn.BatchNorm2d(in_feat),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(in_feat, out_feat, 1, bias=False),
+            nn.BatchNorm2d(out_feat),
+            nn.ReLU(inplace=True),
+        )
+
+    def forward(self, x, state):
+        state = self.lstm(x, state)
+        x = state[0]
+        x = F.interpolate(x, scale_factor=self.r)
+        x = self.conv(x)
+        return x, state
+
 
 class Baseline(nn.Module):
 
-    def __init__(self, base_pretrained=True):
+    def __init__(self, base_pretrained=True, repr_channels=128, bpp=16):
         super().__init__()
 
         base = resnet.resnet18(pretrained=base_pretrained)
-        base_channels = [256, 128, 64, 32, 16]
+        base_channels = [128, 64, 64, 32, 16]
         up_sample     = [True, True, True, True, True]
 
         block1 = nn.Sequential(
@@ -28,32 +51,45 @@ class Baseline(nn.Module):
             base.layer4
         ])
 
-        C = 512
-        self.encoder_lstm = ConvLSTMCell(512, 512, 3, True)
+        C = repr_channels
+        self.encoder_lstm = ConvLSTMCell(512, C, 3, False)
+
+        self.binarizer   = nn.Sequential(
+            nn.Conv2d(C, C*bpp, 1, bias=False, groups=C),
+            Sign(), # [0, 1]
+        )
+
+        self.debinarizer = nn.Sequential(
+            nn.Conv2d(C*bpp, C, 1, bias=False, groups=C),
+            nn.ReLU(inplace=True)
+        )
 
         self.decoder = nn.ModuleList([])
         for in_channels, up_sample in zip(base_channels, up_sample):
-            self.decoder.append(nn.Sequential(
-                nn.Conv2d(C, in_channels, 3, padding=1),
-                nn.BatchNorm2d(in_channels),
-                nn.ReLU(inplace=True),
-                nn.Conv2d(in_channels, in_channels * 4, 1),
-                nn.BatchNorm2d(in_channels * 4),
-                nn.ReLU(inplace=True),
-                nn.PixelShuffle(2),
-            ))
+            self.decoder.append(DecoderBlock(C, in_channels, 2))
             C = in_channels
 
-        self.decoder.append(nn.Sequential(
-            nn.Conv2d(in_channels, 3, 1),
+        self.decoder_end = nn.Sequential(
+            nn.Conv2d(C, C, 3, padding=1),
+            nn.BatchNorm2d(C),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(C, 3, 1),
             nn.Sigmoid(),
-        ))
+        )
 
     def forward(self, x, state):
+        if state is None:
+            state = [None]
+            for i in range(len(self.decoder)):
+                state.append(None)
         for e in self.encoder: x = e(x)
-        state = self.encoder_lstm(x, state)
-        x = state[0]
-        for d in self.decoder: x = d(x)
+        state[0] = self.encoder_lstm(x, state[0])
+        x = state[0][0]
+        x = self.binarizer(x)
+        x = self.debinarizer(x)
+        for i, d in enumerate(self.decoder):
+            x, state[i+1] = d(x, state[i+1])
+        x = self.decoder_end(x)
         return x, state
 
     @staticmethod

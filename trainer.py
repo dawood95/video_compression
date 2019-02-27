@@ -4,7 +4,7 @@ from torch import nn
 
 class Trainer:
 
-    def __init__(self, data, model, D, optimizer, logger, seq_len=10, cuda=False):
+    def __init__(self, data, model, D, scheduler, optimizer, logger, seq_len=10, cuda=False):
 
         self.train_loader = data[0]
         self.val_loader   = data[1]
@@ -12,7 +12,8 @@ class Trainer:
         self.D      = D
         self.D_module = D.module if cuda else D
         self.model  = model
-        self.module = model.module if cuda else model 
+        self.module = model.module if cuda else model
+        self.sched  = scheduler
         self.optim  = optimizer
         self.logger = logger
         self.cuda   = cuda
@@ -26,6 +27,8 @@ class Trainer:
 
     def run(self, num_epoch):
         for i in range(num_epoch):
+            self.sched.step()
+
             print("\nEPOCH #%d\n"%(self.epoch+1))
 
             with self.logger.comet.train():
@@ -56,18 +59,18 @@ class Trainer:
 
     def train(self):
         self.model.train()
-        self.D.train()
+        #self.D.train()
 
         #for module in self.model.modules():
         #    if isinstance(module, nn.BatchNorm2d):
         #        module.eval()
         #        module.weight.requires_grad = False
         #        module.bias.requires_grad   = False
-        
+
         state = None
-        
+
         img_loss = self.module.calc_loss
-        dis_loss = self.D_module.calc_loss
+        #dis_loss = self.D_module.calc_loss
 
         num_steps  = 0
         total_loss = 0
@@ -79,7 +82,7 @@ class Trainer:
 
             if torch.all(end.byte()).item() == 1:
                 state = None
-                
+
             pred, state = self.model(img, state)
             #real = self.D(img)
             #fake = self.D(pred)
@@ -103,7 +106,7 @@ class Trainer:
             #print("%d : mse=[%.5f] : feat=[%.5f] : adv=[%.5f] : total=[%.5f]"%(
             #num_steps, mse_loss, fea_loss, adv_loss,
             #mse_loss+fea_loss+adv_loss))
-            
+
             if (num_steps+1) % self.seq_len == 0:
                 self.optim.zero_grad()
                 loss.backward()
@@ -111,9 +114,10 @@ class Trainer:
                 loss = loss.item()
                 total_loss += loss
                 loss = 0
-                h, c = state
-                state = h.detach(), c.detach()
-                    
+                for i in range(len(state)):
+                    h, c = state[i]
+                    state[i] = h.detach(), c.detach()
+
             self.train_step += 1
             num_steps  += 1
 
@@ -126,11 +130,11 @@ class Trainer:
     @torch.no_grad()
     def validate(self):
         self.model.eval()
-        self.D.eval()
+        #self.D.eval()
         state = None
 
         img_loss = self.module.calc_loss
-        dis_loss = self.D_module.calc_loss
+        #dis_loss = self.D_module.calc_loss
 
         num_steps  = 0
         total_loss = 0
@@ -138,7 +142,7 @@ class Trainer:
             if self.cuda:
                 img = img.cuda(non_blocking=True)
 
-            if torch.all(end.byte()).item == 1:
+            if torch.all(end.byte()).item() == 1:
                 state = None
 
             pred, state = self.model(img, state)
@@ -172,4 +176,3 @@ class Trainer:
         print("Val : Total Loss=[%.5f]"%(total_loss))
 
         return total_loss
-
