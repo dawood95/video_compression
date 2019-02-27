@@ -29,11 +29,11 @@ class DecoderBlock(nn.Module):
 
 class Baseline(nn.Module):
 
-    def __init__(self, base_pretrained=True, repr_channels=128, bpp=16):
+    def __init__(self, base_pretrained=True, repr_channels=256, bpp=16):
         super().__init__()
 
         base = resnet.resnet18(pretrained=base_pretrained)
-        base_channels = [128, 64, 64, 32, 16]
+        base_channels = [256, 128, 64, 32, 16]
         up_sample     = [True, True, True, True, True]
 
         block1 = nn.Sequential(
@@ -54,15 +54,17 @@ class Baseline(nn.Module):
         C = repr_channels
         self.encoder_lstm = ConvLSTMCell(512, C, 3, False)
 
+        '''
         self.binarizer   = nn.Sequential(
-            nn.Conv2d(C, C*bpp, 1, bias=False, groups=C),
+            nn.Conv2d(C, C*bpp, 1, bias=False),
             Sign(), # [0, 1]
         )
 
         self.debinarizer = nn.Sequential(
-            nn.Conv2d(C*bpp, C, 1, bias=False, groups=C),
-            nn.ReLU(inplace=True)
+            nn.Conv2d(C*bpp, C, 1, bias=False),
+            nn.PReLU(init=0)
         )
+        '''
 
         self.decoder = nn.ModuleList([])
         for in_channels, up_sample in zip(base_channels, up_sample):
@@ -85,8 +87,8 @@ class Baseline(nn.Module):
         for e in self.encoder: x = e(x)
         state[0] = self.encoder_lstm(x, state[0])
         x = state[0][0]
-        x = self.binarizer(x)
-        x = self.debinarizer(x)
+        #x = self.binarizer(x)
+        #x = self.debinarizer(x)
         for i, d in enumerate(self.decoder):
             x, state[i+1] = d(x, state[i+1])
         x = self.decoder_end(x)
