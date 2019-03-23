@@ -1,15 +1,15 @@
 import git
 import os
 import argparse
-import comet_ml
 import torch
+import comet_ml
 
 from torch.optim import lr_scheduler, Adam
 from adabound import AdaBound
+
+from data   import load_davis as load_data
 from models import Baseline as Model
-from models import Discriminator
-from data import load_davis as load_data
-from utils import Trainer, Logger, LR_Finder
+from utils  import Trainer, Logger, LR_Finder
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--data-root'   , type=str, required=True)
@@ -76,7 +76,7 @@ if args.find_lr:
     )
     lr_finder.run()
     exit(0)
-    
+
 if args.track and repo.is_dirty():
     print("Commit before running trackable experiments")
     exit(-1)
@@ -100,5 +100,3 @@ trainer = Trainer(
 )
 
 trainer.run(args.epoch)
-
-

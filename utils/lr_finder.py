@@ -16,9 +16,9 @@ class ExponentialLR(_LRScheduler):
         r = curr_iter / self.num_iter
         return [base_lr * (self.end_lr / base_lr) ** r for base_lr in self.base_lrs]
 
-    
+
 class LR_Finder:
-    
+
     def __init__(self, data, model, optim, seq_len=10, cuda=False, name='model'):
 
         self.loader  = data[0]
@@ -29,16 +29,18 @@ class LR_Finder:
         self.seq_len = seq_len
         self.cuda    = cuda
         self.name    = name
-        
+
     def run(self):
         lr = []
-        losses = []
-        
+        losses = {
+            'total' = []
+        }
+
         self.model.train()
-        img_loss = self.module.calc_loss
+        calc_loss = self.module.calc_loss
 
         state = None
-        loss = 0
+        total_loss = {}
         num_steps = 0
         for img, end in tqdm(self.loader):
             if self.cuda:
@@ -48,32 +50,39 @@ class LR_Finder:
                 state = None
 
             pred, state = self.model(img, state)
-            mse_loss = img_loss(pred, img)
-            loss += mse_loss
+            loss = calc_loss(pred, img)
+            for k in loss:
+                if k not in total_loss: total_loss[k] = 0
+                total_loss[k] += loss[k]
 
             if (num_steps+1) % self.seq_len == 0:
                 self.sched.step()
                 lr.append(self.sched.get_lr()[0])
-                
+
+                loss = 0
+                for k in total_loss:
+                    loss += total_loss[k]
+                    if k not in losses: losses[k] = []
+                    losses[k].append(total_loss[k].item())
+
                 self.optim.zero_grad()
                 loss.backward()
                 self.optim.step()
-                
-                loss = loss.item()
-                losses.append(loss)
 
-                loss = 0
+                loss = loss.item()
+                losses['total'].append(loss)
+
+                total_loss = {}
                 for i in range(len(state)):
                     h, c = state[i]
                     state[i] = h.detach(), c.detach()
 
             num_steps +=1
-            
-        plt.figure()
-        plt.plot(lr, losses)
-        plt.xlabel("Learning rate")
-        plt.xscale("log")
-        plt.ylabel("Loss")
-        plt.savefig(self.name)
-        
-        
+
+        for k in losses:
+            plt.figure()
+            plt.plot(lr, losses[k])
+            plt.xlabel("Learning rate")
+            plt.xscale("log")
+            plt.ylabel("%s Loss"%k)
+            plt.savefig("%s_%s"%(self.name, k))

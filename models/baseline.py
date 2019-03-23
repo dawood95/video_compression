@@ -3,10 +3,12 @@ from torch.nn import functional as F
 from torchvision.models import resnet
 
 from .layers.sign import Sign
-from .convlstm_cell import ConvLSTMCell
+from .layers.convlstm_cell import ConvLSTMCell
+from .layers.msssim import MSSSIM
+from .layers.perceptual_loss import PerceptualLoss
 
 class DecoderBlock(nn.Module):
-    def __init__(self, in_feat, out_feat, scale_factor):
+    def __init__(self, in_feat, out_feat, scale_factor=2):
         super().__init__()
         self.r    = scale_factor
         self.lstm = ConvLSTMCell(in_feat, in_feat, 3, False)
@@ -29,7 +31,7 @@ class DecoderBlock(nn.Module):
 
 class Baseline(nn.Module):
 
-    def __init__(self, base_pretrained=True, repr_channels=256, bpp=16):
+    def __init__(self, base_pretrained=True, repr_channels=256, bpp=2):
         super().__init__()
 
         base = resnet.resnet18(pretrained=base_pretrained)
@@ -54,7 +56,6 @@ class Baseline(nn.Module):
         C = repr_channels
         self.encoder_lstm = ConvLSTMCell(512, C, 3, False)
 
-        '''
         self.binarizer   = nn.Sequential(
             nn.Conv2d(C, C*bpp, 1, bias=False),
             Sign(), # [0, 1]
@@ -62,9 +63,8 @@ class Baseline(nn.Module):
 
         self.debinarizer = nn.Sequential(
             nn.Conv2d(C*bpp, C, 1, bias=False),
-            nn.PReLU(init=0)
+            nn.ReLU()
         )
-        '''
 
         self.decoder = nn.ModuleList([])
         for in_channels, up_sample in zip(base_channels, up_sample):
@@ -79,6 +79,9 @@ class Baseline(nn.Module):
             nn.Sigmoid(),
         )
 
+        self.msssim_loss = MSSSIM()
+        self.perceptual_loss = PerceptualLoss()
+
     def forward(self, x, state):
         if state is None:
             state = [None]
@@ -87,8 +90,8 @@ class Baseline(nn.Module):
         for e in self.encoder: x = e(x)
         state[0] = self.encoder_lstm(x, state[0])
         x = state[0][0]
-        #x = self.binarizer(x)
-        #x = self.debinarizer(x)
+        x = self.binarizer(x)
+        x = self.debinarizer(x)
         for i, d in enumerate(self.decoder):
             x, state[i+1] = d(x, state[i+1])
         x = self.decoder_end(x)
@@ -96,5 +99,8 @@ class Baseline(nn.Module):
 
     @staticmethod
     def calc_loss(preds, im):
-        mse_loss = F.mse_loss(preds, im, reduction='mean')
-        return mse_loss
+        loss = {}
+        loss['msssim']     = -self.msssim_loss(preds, im)
+        loss['mse']        = F.mse_loss(preds, im, reduction='mean')
+        loss['perceptual'] = self.perceptual_loss(preds, im)
+        return loss
