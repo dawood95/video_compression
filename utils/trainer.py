@@ -9,8 +9,6 @@ class Trainer:
         self.train_loader = data[0]
         self.val_loader   = data[1]
 
-        self.D      = D
-        self.D_module = D.module if cuda else D
         self.model  = model
         self.module = model.module if cuda else model
         self.sched  = scheduler
@@ -59,7 +57,9 @@ class Trainer:
 
     def train(self):
         self.model.train()
-
+        for param in self.module.perceptual_loss.parameters():
+            param.requires_grad=False
+            
         state = None
 
         calc_loss = self.module.calc_loss
@@ -89,7 +89,7 @@ class Trainer:
                 print("Train %d :"%num_steps, end='')
                 for k in _loss:
                     self.logger.comet.log_metric(k, _loss[k].item(), self.train_step)
-                    print(" %s=[%.5f]"%(k, _loss[k].item()))
+                    print(" %s=[%.5f]"%(k, _loss[k].item()), end='')
                 self.logger.comet.log_metric("total", total, self.train_step)
                 print(" total=[%.5f]"%(total))
 
@@ -143,7 +143,7 @@ class Trainer:
 
                 for k in _loss:
                     self.logger.comet.log_metric(k, _loss[k].item(), self.val_step)
-                    print(" %s=[%.5f]"%(k, _loss[k].item()))
+                    print(" %s=[%.5f]"%(k, _loss[k].item()), end='')
                 self.logger.comet.log_metric("total", total, self.val_step)
                 print(" total=[%.5f]"%(total))
 

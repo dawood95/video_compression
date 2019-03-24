@@ -33,10 +33,12 @@ class LR_Finder:
     def run(self):
         lr = []
         losses = {
-            'total' = []
+            'total' : []
         }
 
         self.model.train()
+        for param in self.module.perceptual_loss.parameters():
+            param.requires_grad=False
         calc_loss = self.module.calc_loss
 
         state = None

@@ -1,8 +1,8 @@
 import git
 import os
 import argparse
-import torch
 import comet_ml
+import torch
 
 from torch.optim import lr_scheduler, Adam
 from adabound import AdaBound

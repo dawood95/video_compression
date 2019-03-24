@@ -5,7 +5,7 @@ from torchvision.models import resnet
 from .layers.sign import Sign
 from .layers.convlstm_cell import ConvLSTMCell
 from .layers.msssim import MSSSIM
-from .layers.perceptual_loss import PerceptualLoss
+from .layers.perceptual import PerceptualLoss
 
 class DecoderBlock(nn.Module):
     def __init__(self, in_feat, out_feat, scale_factor=2):
@@ -79,6 +79,7 @@ class Baseline(nn.Module):
             nn.Sigmoid(),
         )
 
+        self.mse_loss = nn.MSELoss(reduction='mean')
         self.msssim_loss = MSSSIM()
         self.perceptual_loss = PerceptualLoss()
 
@@ -97,10 +98,9 @@ class Baseline(nn.Module):
         x = self.decoder_end(x)
         return x, state
 
-    @staticmethod
-    def calc_loss(preds, im):
+    def calc_loss(self, preds, im):
         loss = {}
         loss['msssim']     = -self.msssim_loss(preds, im)
-        loss['mse']        = F.mse_loss(preds, im, reduction='mean')
+        loss['mse']        = self.mse_loss(preds, im)
         loss['perceptual'] = self.perceptual_loss(preds, im)
         return loss

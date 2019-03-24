@@ -5,12 +5,12 @@ python3 -B -u main.py \
 	--train-file /media/HDD1/Datasets/DAVIS/ImageSets/2017/train.txt \
 	--val-file /media/HDD1/Datasets/DAVIS/ImageSets/2017/val.txt \
 	--log-root /media/HDD2/dawood/Experiments/ \
-	--image-size 480 \
+	--image-size 320 \
 	--num-workers 8 \
 	--lr 1e-3 \
 	--lr-patience 150 \
 	--epoch 400 \
 	--cuda \
-	--batch-size 12 \
+	--batch-size 8 \
 	--seq-len 5 \
 	--track
