@@ -11,6 +11,6 @@ python3 -B -u main.py \
 	--lr-patience 150 \
 	--epoch 400 \
 	--cuda \
-	--batch-size 8 \
+	--batch-size 12 \
 	--track \
 	--seq-len 5 

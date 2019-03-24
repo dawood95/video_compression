@@ -23,7 +23,6 @@ class DAVIS(data.Dataset):
             self.data.append(imgs)
 
         self.transform = T.Compose([
-            T.Resize(image_size),
             T.CenterCrop(image_size),
             T.ToTensor()
         ])

@@ -79,9 +79,8 @@ class Trainer:
 
             _loss = calc_loss(pred, img)
             step_loss = 0
-            step_loss += _loss['msssim']
-            step_loss += _loss['mse']
-            step_loss += _loss['perceptual']
+            for k in _loss:
+                step_loss += _loss[k]
             loss += step_loss
 
             if self.train_step % 10 == 0:
@@ -133,9 +132,8 @@ class Trainer:
 
             _loss = calc_loss(pred, img)
             loss  = 0
-            loss += _loss['msssim']
-            loss += _loss['mse']
-            loss += _loss['perceptual']
+            for k in _loss:
+                loss += _loss[k]
 
             if self.val_step % 10 == 0:
                 total = loss.item()
