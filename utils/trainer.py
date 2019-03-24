@@ -77,10 +77,10 @@ class Trainer:
 
             pred, state = self.model(img, state)
 
-            _loss = calc_loss(pred, img)
+            _loss, factor = calc_loss(pred, img)
             step_loss = 0
             for k in _loss:
-                step_loss += _loss[k]
+                step_loss += _loss[k]*factor[k]
             loss += step_loss
 
             if self.train_step % 10 == 0:
@@ -130,10 +130,10 @@ class Trainer:
 
             pred, state = self.model(img, state)
 
-            _loss = calc_loss(pred, img)
+            _loss, factor = calc_loss(pred, img)
             loss  = 0
             for k in _loss:
-                loss += _loss[k]
+                loss += _loss[k]*factor[k]
 
             if self.val_step % 10 == 0:
                 total = loss.item()

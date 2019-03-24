@@ -101,8 +101,13 @@ class Baseline(nn.Module):
         return x, state
 
     def calc_loss(self, preds, im):
+        factor = {
+            'msssim': 1,
+            'mse'   : 0.1,
+            'perceptual' : 0.005,
+        }
         loss = {}
         loss['msssim']     = -self.msssim_loss(preds, im)
-        #loss['mse']        = self.mse_loss(preds, im)
-        #loss['perceptual'] = self.perceptual_loss(preds, im)
-        return loss
+        loss['mse']        = self.mse_loss(preds, im)
+        loss['perceptual'] = self.perceptual_loss(preds, im)
+        return loss, factor
