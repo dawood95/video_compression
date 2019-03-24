@@ -56,6 +56,7 @@ class Baseline(nn.Module):
         C = repr_channels
         self.encoder_lstm = ConvLSTMCell(512, C, 3, False)
 
+        '''
         self.binarizer   = nn.Sequential(
             nn.Conv2d(C, C*bpp, 1, bias=False),
             Sign(), # [0, 1]
@@ -65,6 +66,7 @@ class Baseline(nn.Module):
             nn.Conv2d(C*bpp, C, 1, bias=False),
             nn.ReLU()
         )
+        '''
 
         self.decoder = nn.ModuleList([])
         for in_channels, up_sample in zip(base_channels, up_sample):
@@ -91,8 +93,8 @@ class Baseline(nn.Module):
         for e in self.encoder: x = e(x)
         state[0] = self.encoder_lstm(x, state[0])
         x = state[0][0]
-        x = self.binarizer(x)
-        x = self.debinarizer(x)
+        #x = self.binarizer(x)
+        #x = self.debinarizer(x)
         for i, d in enumerate(self.decoder):
             x, state[i+1] = d(x, state[i+1])
         x = self.decoder_end(x)

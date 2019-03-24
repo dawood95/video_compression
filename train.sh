@@ -12,5 +12,5 @@ python3 -B -u main.py \
 	--epoch 400 \
 	--cuda \
 	--batch-size 8 \
-	--seq-len 5 \
-	--track
+	--track \
+	--seq-len 5 
