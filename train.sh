@@ -5,11 +5,11 @@ python3 -B -u main.py \
 	--train-file ~/Datasets/DAVIS/ImageSets/2017/train.txt \
 	--val-file ~/Datasets/DAVIS/ImageSets/2017/val.txt \
 	--log-root ~/Experiments/ \
-	--image-size 320 \
+	--image-size 256 \
 	--num-workers 8 \
 	--lr 1e-3 \
-	--lr-patience 150 \
-	--epoch 400 \
+	--lr-patience 100 \
+	--epoch 500 \
 	--cuda \
 	--batch-size 8 \
 	--seq-len 5 \

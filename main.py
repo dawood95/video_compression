@@ -58,10 +58,10 @@ if args.cuda:
     model = torch.nn.DataParallel(model)
 
 # Setup Optimizer
-model_optimizer = AdaBound(
+model_optimizer = Adam(
     model.parameters(),
     lr=args.lr,
-    final_lr=0.1,
+    #final_lr=0.1,
     weight_decay=args.weight_decay
 )
 

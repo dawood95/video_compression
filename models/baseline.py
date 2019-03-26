@@ -77,6 +77,9 @@ class Baseline(nn.Module):
             nn.Conv2d(C, C, 3, padding=1),
             nn.BatchNorm2d(C),
             nn.ReLU(inplace=True),
+            nn.Conv2d(C, C, 3, padding=1),
+            nn.BatchNorm2d(C),
+            nn.ReLU(inplace=True),
             nn.Conv2d(C, 3, 1),
             nn.Sigmoid(),
         )
@@ -104,10 +107,10 @@ class Baseline(nn.Module):
         factor = {
             'msssim': 1,
             'mse'   : 1,
-            'perceptual' : 0.05,
+            'perceptual' : 0.1,
         }
         loss = {}
-        loss['msssim']     = 1 - self.msssim_loss(preds, im)
+        loss['msssim']     = -self.msssim_loss(preds, im)
         loss['mse']        = self.mse_loss(preds, im)
         loss['perceptual'] = self.perceptual_loss(preds, im)
         return loss, factor

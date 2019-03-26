@@ -52,7 +52,7 @@ class LR_Finder:
                 state = None
 
             pred, state = self.model(img, state)
-            loss = calc_loss(pred, img)
+            loss, factor = calc_loss(pred, img)
             for k in loss:
                 if k not in total_loss: total_loss[k] = 0
                 total_loss[k] += loss[k]
@@ -65,14 +65,14 @@ class LR_Finder:
                 for k in total_loss:
                     loss += total_loss[k]
                     if k not in losses: losses[k] = []
-                    losses[k].append(total_loss[k].item())
+                    losses[k].append(total_loss[k].item() / self.seq_len)
 
                 self.optim.zero_grad()
                 loss.backward()
                 self.optim.step()
 
                 loss = loss.item()
-                losses['total'].append(loss)
+                losses['total'].append(loss / self.seq_len)
 
                 total_loss = {}
                 for i in range(len(state)):
