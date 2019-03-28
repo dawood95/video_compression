@@ -93,12 +93,22 @@ class Baseline(nn.Module):
             state = [None]
             for i in range(len(self.decoder)):
                 state.append(None)
-        for e in self.encoder: x = e(x)
+        p = []
+        for e in self.encoder:
+            x = e(x)
+            p.append(x)
+        p.pop(-1)
+        p.reverse()
+
         state[0] = self.encoder_lstm(x, state[0])
         x = state[0][0]
         #x = self.binarizer(x)
         #x = self.debinarizer(x)
         for i, d in enumerate(self.decoder):
+            try:
+                if i > 0: x = x + p[i-1]
+            except:
+                pass
             x, state[i+1] = d(x, state[i+1])
         x = self.decoder_end(x)
         return x, state
@@ -107,7 +117,7 @@ class Baseline(nn.Module):
         factor = {
             'msssim': 1,
             'mse'   : 1,
-            'perceptual' : 0.1,
+            'perceptual' : 0.01,
         }
         loss = {}
         loss['msssim']     = -self.msssim_loss(preds, im)
