@@ -3,7 +3,7 @@ from torch import nn
 
 class ConvLSTMCell(nn.Module):
 
-    def __init__(self, input_dim, hidden_dim, kernel_size, bias):
+    def __init__(self, input_dim, hidden_dim, kernel_size, bias=True):
         """
         Initialize ConvLSTM cell.
 

@@ -59,7 +59,8 @@ class Trainer:
         self.model.train()
         for param in self.module.perceptual_loss.parameters():
             param.requires_grad=False
-            
+
+        last_feat = None
         state = None
 
         calc_loss = self.module.calc_loss
@@ -73,9 +74,10 @@ class Trainer:
                 img = img.cuda(non_blocking=True)
 
             if torch.all(end.byte()).item() == 1:
+                last_feat = None
                 state = None
 
-            pred, state = self.model(img, state)
+            pred, last_feat, state = self.model(img, last_feat, state)
 
             _loss, factor = calc_loss(pred, img)
             step_loss = 0
@@ -101,6 +103,7 @@ class Trainer:
                 for i in range(len(state)):
                     h, c = state[i]
                     state[i] = h.detach(), c.detach()
+                last_feat = last_feat.detach()
 
             total_loss += step_loss.item()
             self.train_step += 1
@@ -116,7 +119,7 @@ class Trainer:
     def validate(self):
         self.model.eval()
         state = None
-
+        last_feat = None
         calc_loss = self.module.calc_loss
 
         num_steps  = 0
@@ -126,9 +129,10 @@ class Trainer:
                 img = img.cuda(non_blocking=True)
 
             if torch.all(end.byte()).item() == 1:
+                last_feat = None
                 state = None
 
-            pred, state = self.model(img, state)
+            pred, last_feat, state = self.model(img, last_feat, state)
 
             _loss, factor = calc_loss(pred, img)
             loss  = 0

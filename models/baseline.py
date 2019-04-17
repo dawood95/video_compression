@@ -11,12 +11,12 @@ class DecoderBlock(nn.Module):
     def __init__(self, in_feat, out_feat, scale_factor=2):
         super().__init__()
         self.r    = scale_factor
-        self.lstm = ConvLSTMCell(in_feat, in_feat, 3, False)
+        self.lstm = ConvLSTMCell(in_feat, in_feat, 3)
         self.conv = nn.Sequential(
-            nn.Conv2d(in_feat, in_feat, 3, padding=1, bias=False),
+            nn.Conv2d(in_feat, in_feat, 3, padding=1),
             nn.BatchNorm2d(in_feat),
             nn.ReLU(inplace=True),
-            nn.Conv2d(in_feat, out_feat, 1, bias=False),
+            nn.Conv2d(in_feat, out_feat, 1),
             nn.BatchNorm2d(out_feat),
             nn.ReLU(inplace=True),
         )
@@ -54,7 +54,15 @@ class Baseline(nn.Module):
         ])
 
         C = repr_channels
-        self.encoder_lstm = ConvLSTMCell(512, C, 3, False)
+        self.encoder_lstm = ConvLSTMCell(512, C, 3)
+
+        self.affine_lstm = nn.Sequential(
+            nn.AdaptiveAvgPool2d(1),
+            ConvLSTMCell(512, 32, 1),
+        )
+        self.affine_fc = nn.Linear(32, 6)
+        self.affine_fc.weight.data.zero_()
+        self.affine_fc.bias.data.copy_(torch.Tensor([1, 0, 0, 0, 1, 0]).float())
 
         '''
         self.binarizer   = nn.Sequential(
@@ -77,9 +85,15 @@ class Baseline(nn.Module):
             nn.Conv2d(C, C, 3, padding=1),
             nn.BatchNorm2d(C),
             nn.ReLU(inplace=True),
+        )
+
+        self.decoder_feat = nn.Sequential(
             nn.Conv2d(C, C, 3, padding=1),
             nn.BatchNorm2d(C),
             nn.ReLU(inplace=True),
+        )
+
+        self.decoder_pred = nn.Sequential(
             nn.Conv2d(C, 3, 1),
             nn.Sigmoid(),
         )
@@ -88,30 +102,42 @@ class Baseline(nn.Module):
         self.msssim_loss = MSSSIM()
         self.perceptual_loss = PerceptualLoss()
 
-    def forward(self, x, state):
+    def forward(self, x, last_feat, state):
         if state is None:
             state = [None]
             for i in range(len(self.decoder)):
                 state.append(None)
-        p = []
+
         for e in self.encoder:
             x = e(x)
-            p.append(x)
-        p.pop(-1)
-        p.reverse()
+
+        theta = self.affine_lstm(x)
+        theta = theta.squeeze(-1).squeeze(-1)
+        theta = self.affine_fc(x)
+        theta = theta.view(-1, 2, 3)
 
         state[0] = self.encoder_lstm(x, state[0])
         x = state[0][0]
+
         #x = self.binarizer(x)
         #x = self.debinarizer(x)
+
         for i, d in enumerate(self.decoder):
-            try:
-                if i > 0: x = x + p[i-1]
-            except:
-                pass
             x, state[i+1] = d(x, state[i+1])
-        x = self.decoder_end(x)
-        return x, state
+
+        feat = self.decoder_end(x)
+
+        if last_feat is None:
+            last_feat = torch.zeros(feat.size())
+
+        grid = F.affine_grid(theta, last_feat.size())
+        last_feat = F.grid_sample(last_feat, grid)
+
+        feat = feat + last_feat
+        feat = self.decoder_feat(feat)
+        x = self.decoder_pred(feat)
+
+        return x, feat, state
 
     def calc_loss(self, preds, im):
         factor = {
@@ -120,7 +146,7 @@ class Baseline(nn.Module):
             'perceptual' : 0.01,
         }
         loss = {}
-        loss['msssim']     = -self.msssim_loss(preds, im)
+        loss['msssim']     = 1 - self.msssim_loss(preds, im)
         loss['mse']        = self.mse_loss(preds, im)
         loss['perceptual'] = self.perceptual_loss(preds, im)
         return loss, factor
