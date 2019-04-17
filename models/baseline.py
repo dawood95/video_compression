@@ -1,3 +1,5 @@
+import torch
+
 from torch import nn
 from torch.nn import functional as F
 from torchvision.models import resnet
@@ -56,11 +58,7 @@ class Baseline(nn.Module):
         C = repr_channels
         self.encoder_lstm = ConvLSTMCell(512, C, 3)
 
-        self.affine_lstm = nn.Sequential(
-            nn.AdaptiveAvgPool2d(1),
-            ConvLSTMCell(512, 32, 1),
-        )
-        self.affine_fc = nn.Linear(32, 6)
+        self.affine_fc = nn.Linear(C, 6)
         self.affine_fc.weight.data.zero_()
         self.affine_fc.bias.data.copy_(torch.Tensor([1, 0, 0, 0, 1, 0]).float())
 
@@ -111,13 +109,13 @@ class Baseline(nn.Module):
         for e in self.encoder:
             x = e(x)
 
-        theta = self.affine_lstm(x)
-        theta = theta.squeeze(-1).squeeze(-1)
-        theta = self.affine_fc(x)
-        theta = theta.view(-1, 2, 3)
-
         state[0] = self.encoder_lstm(x, state[0])
         x = state[0][0]
+
+        theta = F.adaptive_avg_pool2d(x, 1)
+        theta = theta.squeeze(-1).squeeze(-1)
+        theta = self.affine_fc(theta)
+        theta = theta.view(-1, 2, 3)
 
         #x = self.binarizer(x)
         #x = self.debinarizer(x)
@@ -129,8 +127,13 @@ class Baseline(nn.Module):
 
         if last_feat is None:
             last_feat = torch.zeros(feat.size())
+            if feat.is_cuda:
+                last_feat = last_feat.cuda()
 
         grid = F.affine_grid(theta, last_feat.size())
+        if last_feat.is_cuda:
+            grid = grid.cuda()
+            
         last_feat = F.grid_sample(last_feat, grid)
 
         feat = feat + last_feat
