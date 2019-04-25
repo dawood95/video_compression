@@ -36,7 +36,7 @@ class Baseline(nn.Module):
     def __init__(self, base_pretrained=True, repr_channels=256, bpp=2):
         super().__init__()
 
-        base = resnet.resnet18(pretrained=base_pretrained)
+        base = resnet.resnet34(pretrained=base_pretrained)
         base_channels = [256, 128, 64, 32, 16]
         up_sample     = [True, True, True, True, True]
 
@@ -89,6 +89,9 @@ class Baseline(nn.Module):
             nn.Conv2d(C, C, 3, padding=1),
             nn.BatchNorm2d(C),
             nn.ReLU(inplace=True),
+            nn.Conv2d(C, C, 3, padding=1),
+            nn.BatchNorm2d(C),
+            nn.ReLU(inplace=True),
         )
 
         self.decoder_pred = nn.Sequential(
@@ -98,7 +101,7 @@ class Baseline(nn.Module):
 
         self.mse_loss = nn.MSELoss(reduction='mean')
         self.msssim_loss = MSSSIM()
-        self.perceptual_loss = PerceptualLoss()
+        #self.perceptual_loss = PerceptualLoss()
 
     def forward(self, x, last_feat, state):
         if state is None:
@@ -133,7 +136,7 @@ class Baseline(nn.Module):
         grid = F.affine_grid(theta, last_feat.size())
         if last_feat.is_cuda:
             grid = grid.cuda()
-            
+
         last_feat = F.grid_sample(last_feat, grid)
 
         feat = feat + last_feat
@@ -146,10 +149,9 @@ class Baseline(nn.Module):
         factor = {
             'msssim': 1,
             'mse'   : 1,
-            'perceptual' : 0.01,
+            'perceptual' : 0.05,
         }
         loss = {}
         loss['msssim']     = 1 - self.msssim_loss(preds, im)
         loss['mse']        = self.mse_loss(preds, im)
-        loss['perceptual'] = self.perceptual_loss(preds, im)
         return loss, factor

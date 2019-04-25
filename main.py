@@ -9,6 +9,7 @@ from adabound import AdaBound
 
 from data   import load_davis as load_data
 from models import Baseline as Model
+from models.layers.perceptual import PerceptualLoss
 from utils  import Trainer, Logger, LR_Finder
 
 parser = argparse.ArgumentParser()
@@ -34,7 +35,7 @@ args = parser.parse_args()
 torch.manual_seed(0)
 if args.cuda:
     torch.cuda.manual_seed(0)
-    #torch.backends.cudnn.benchmark = args.track
+    torch.backends.cudnn.benchmark = True#args.track
 
 # Setup Dataloader
 data = load_data(
@@ -45,6 +46,7 @@ data = load_data(
 
 # Setup Model
 model = Model()
+perceptual_loss = PerceptualLoss()
 discriminator = None
 
 if args.pretrained:
@@ -54,8 +56,11 @@ if args.pretrained:
     )
 
 if args.cuda:
-    model = model.cuda()
+    model = model.cuda()    
     model = torch.nn.DataParallel(model)
+
+    perceptual_loss = perceptual_loss.cuda()
+    perceptual_loss = torch.nn.DataParallel(perceptual_loss)
 
 # Setup Optimizer
 model_optimizer = Adam(
@@ -94,7 +99,7 @@ scheduler = lr_scheduler.StepLR(
 
 # Setup and start Trainer
 trainer = Trainer(
-    data, model, discriminator,
+    data, model, perceptual_loss,
     scheduler, model_optimizer,
     logger, args.seq_len, args.cuda
 )

@@ -4,12 +4,13 @@ from torch import nn
 
 class Trainer:
 
-    def __init__(self, data, model, D, scheduler, optimizer, logger, seq_len=10, cuda=False):
+    def __init__(self, data, model, perceptual_loss, scheduler, optimizer, logger, seq_len=10, cuda=False):
 
         self.train_loader = data[0]
         self.val_loader   = data[1]
 
         self.model  = model
+        self.perceptual_loss = perceptual_loss
         self.module = model.module if cuda else model
         self.sched  = scheduler
         self.optim  = optimizer
@@ -57,7 +58,8 @@ class Trainer:
 
     def train(self):
         self.model.train()
-        for param in self.module.perceptual_loss.parameters():
+        self.perceptual_loss.train()
+        for param in self.perceptual_loss.parameters():
             param.requires_grad=False
 
         last_feat = None
@@ -80,6 +82,8 @@ class Trainer:
             pred, last_feat, state = self.model(img, last_feat, state)
 
             _loss, factor = calc_loss(pred, img)
+            _loss['perceptual'] = self.perceptual_loss(pred, img).sum()
+
             step_loss = 0
             for k in _loss:
                 step_loss += _loss[k]*factor[k]
@@ -118,6 +122,8 @@ class Trainer:
     @torch.no_grad()
     def validate(self):
         self.model.eval()
+        self.perceptual_loss.eval()
+        
         state = None
         last_feat = None
         calc_loss = self.module.calc_loss
@@ -135,6 +141,8 @@ class Trainer:
             pred, last_feat, state = self.model(img, last_feat, state)
 
             _loss, factor = calc_loss(pred, img)
+            _loss['perceptual'] = self.perceptual_loss(pred, img).sum()
+
             loss  = 0
             for k in _loss:
                 loss += _loss[k]*factor[k]

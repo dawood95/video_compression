@@ -25,12 +25,13 @@ class PerceptualLoss(nn.Module):
         
     def forward(self, x1, x2):
         # TODO : Try MSSSIM here ? or just SSIM
-        loss = []
+        loss = 0
         x1 = (x1 - self.mean) / self.std
         x2 = (x2 - self.mean) / self.std
         
         for l in self.layers:
             x1 = l(x1)
             x2 = l(x2)
-            loss.append(F.mse_loss(x1, x2, reduction='mean'))
-        return sum(loss)
+            loss += self.mse_loss(x1, x2)
+
+        return loss
